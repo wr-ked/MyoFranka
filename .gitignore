@@ -1,0 +1,20 @@
+# ROS 2 / colcon build output
+/build/
+/install/
+/log/
+/.colcon/
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Local editor and operating-system files
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
