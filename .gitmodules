@@ -1,0 +1,8 @@
+[submodule "src"]
+	path = src
+	url = https://github.com/frankarobotics/franka_ros2.git
+	branch = jazzy
+[submodule "fr3_pick_and_place"]
+	path = fr3_pick_and_place
+	url = https://github.com/wr-ked/fr3_pick_and_place.git
+	branch = main
