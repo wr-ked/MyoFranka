@@ -57,7 +57,7 @@ El paquete [`fr3_pick_and_place/`](fr3_pick_and_place/) añade:
   de solicitar un ciclo.
 - [`simulation_setup.py`](fr3_pick_and_place/scripts/simulation_setup.py) y
   [`simulated_gripper.py`](fr3_pick_and_place/scripts/simulated_gripper.py):
-  preparación del objeto y sustituto de la pinza para Gazebo.
+  preparación de la escena de MoveIt y sustituto de la pinza.
 - [`pick_and_place.yaml`](fr3_pick_and_place/config/pick_and_place.yaml):
   posturas articulares, límites de planificación y parámetros de la pinza.
 
@@ -181,10 +181,11 @@ ros2 launch fr3_pick_and_place myofranka_control.launch.py \
 
 El lanzamiento no arma el sistema ni inicia un ciclo automáticamente.
 
-### Simulación
+### Simulación con MoveIt
 
-[`simulation.launch.py`](fr3_pick_and_place/launch/simulation.launch.py) combina
-Gazebo, controladores oficiales, MoveIt y los nodos propios de simulación:
+[`simulation.launch.py`](fr3_pick_and_place/launch/simulation.launch.py) usa
+únicamente MoveIt con hardware falso, una escena de colisiones virtual y los
+nodos propios de simulación. No inicia Gazebo ni simula física:
 
 ```bash
 ros2 launch fr3_pick_and_place simulation.launch.py
@@ -198,9 +199,9 @@ ros2 launch fr3_pick_and_place simulation.launch.py run_sequence:=true
 ros2 service call /pick_and_place/start_cycle std_srvs/srv/Trigger "{}"
 ```
 
-La pinza simulada realiza un *attach* cinemático del objeto. La simulación
-valida la planificación y el flujo pick-and-place, pero no demuestra contacto,
-fuerza de agarre ni fiabilidad mecánica reales.
+La pinza simulada realiza un *attach* cinemático del objeto dentro de la escena
+de MoveIt. Esta modalidad valida la planificación y el flujo pick-and-place,
+pero no demuestra contacto, física, fuerza de agarre ni fiabilidad mecánica reales.
 
 ## Instalación y compilación
 
@@ -211,8 +212,8 @@ git clone --recurse-submodules https://github.com/wr-ked/MyoFranka.git
 cd MyoFranka
 ```
 
-Si el entorno ya tiene instalados y disponibles los paquetes ROS 2 de Franka,
-MoveIt y Gazebo necesarios, compilar únicamente el paquete de esta aplicación:
+Si el entorno ya tiene instalados y disponibles los paquetes ROS 2 de Franka y
+MoveIt necesarios, compilar únicamente el paquete de esta aplicación:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -228,9 +229,9 @@ disponibles `franka_msgs`, MoveIt y las dependencias ROS 2 de compilación. La
 opción `--packages-select` evita compilar paquetes del submódulo: solo compila
 `fr3_pick_and_place` y resuelve sus dependencias desde el entorno ya instalado.
 
-Para usar los lanzadores, el entorno debe tener disponibles también los
-paquetes oficiales de Franka y Gazebo, por ejemplo `franka_bringup`,
-`franka_description`, `franka_fr3_moveit_config` y `franka_gazebo_bringup`.
+Para usar los lanzadores, el entorno debe tener disponibles los paquetes
+oficiales de Franka y MoveIt, por ejemplo `franka_bringup`,
+`franka_description` y `franka_fr3_moveit_config`.
 Este comando no los instala ni compila; si faltan, primero hay que preparar el
 entorno de Franka para que esos paquetes ROS 2 estén disponibles.
 
