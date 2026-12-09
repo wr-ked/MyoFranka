@@ -211,12 +211,46 @@ git clone --recurse-submodules https://github.com/wr-ked/MyoFranka.git
 cd MyoFranka
 ```
 
-Compilar el stack oficial y el paquete propio en el mismo workspace:
+Si el entorno ya tiene instalados y disponibles los paquetes ROS 2 de Franka,
+MoveIt y Gazebo necesarios, compilar únicamente el paquete de esta aplicación:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-colcon build --base-paths src fr3_pick_and_place --symlink-install
+colcon build --base-paths fr3_pick_and_place \
+  --packages-select fr3_pick_and_place --symlink-install
 source install/setup.bash
+```
+
+El comando presupone que también se ha cargado el *overlay* donde están
+instalados los paquetes ROS 2 de Franka, si no pertenecen a
+`/opt/ros/jazzy` (cargarlo después de Jazzy y antes de compilar). Deben estar
+disponibles `franka_msgs`, MoveIt y las dependencias ROS 2 de compilación. La
+opción `--packages-select` evita compilar paquetes del submódulo: solo compila
+`fr3_pick_and_place` y resuelve sus dependencias desde el entorno ya instalado.
+
+Para usar los lanzadores, el entorno debe tener disponibles también los
+paquetes oficiales de Franka y Gazebo, por ejemplo `franka_bringup`,
+`franka_description`, `franka_fr3_moveit_config` y `franka_gazebo_bringup`.
+Este comando no los instala ni compila; si faltan, primero hay que preparar el
+entorno de Franka para que esos paquetes ROS 2 estén disponibles.
+
+### Preparar cada terminal nueva
+
+Cada pestaña nueva de la terminal empieza con un entorno limpio. Ejecuta estos
+comandos en cada una, ajustando la ruta del repositorio si es distinta:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source ~/UA/MyoFranka/install/setup.bash
+```
+
+Si los paquetes ROS 2 de Franka están instalados en otro workspace, carga
+también su entorno después de ROS Jazzy y antes del de MyoFranka:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source /ruta/al/workspace_franka/install/setup.bash
+source ~/UA/MyoFranka/install/setup.bash
 ```
 
 La versión usada para la documentación y las comprobaciones parciales es ROS 2
