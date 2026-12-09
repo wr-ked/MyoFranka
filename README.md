@@ -261,3 +261,5 @@ entorno deben comprobarse las versiones de ROS 2, Franka, MoveIt y Gazebo.
 Para instrucciones operativas más detalladas del robot físico, consultar
 [`fr3_pick_and_place/README.md`](fr3_pick_and_place/README.md) y
 [`GUIA_PUESTA_EN_MARCHA_ROBOT.md`](fr3_pick_and_place/GUIA_PUESTA_EN_MARCHA_ROBOT.md).
+Para conectar por ROS 2/DDS un PC de adquisición EMG a la simulación, consultar
+[`GUIA_EMG_RED_SIMULACION.md`](fr3_pick_and_place/GUIA_EMG_RED_SIMULACION.md).
