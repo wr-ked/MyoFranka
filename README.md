@@ -235,6 +235,24 @@ oficiales de Franka y MoveIt, por ejemplo `franka_bringup`,
 Este comando no los instala ni compila; si faltan, primero hay que preparar el
 entorno de Franka para que esos paquetes ROS 2 estén disponibles.
 
+Si las dependencias de Franka están en el submódulo `src/` y no en un
+*overlay* instalado, compilar el paquete junto con las dependencias que colcon
+detecte en los árboles de fuentes:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+colcon build --base-paths src fr3_pick_and_place \
+  --packages-up-to fr3_pick_and_place --symlink-install
+source install/setup.bash
+```
+
+`--packages-up-to` compila el paquete y su cierre de dependencias encontrado en
+`src/`, sin compilar los paquetes independientes del submódulo. Puede incluir
+varios paquetes transitivos, también dependencias de ejecución requeridas por
+los lanzadores. Si Conda está activo, desactivarlo antes de cargar ROS Jazzy;
+si CMake ya había cacheado otro Python, añadir `--cmake-clean-cache
+--cmake-args -DPython3_EXECUTABLE=/usr/bin/python3` a la compilación.
+
 ### Preparar cada terminal nueva
 
 Cada pestaña nueva de la terminal empieza con un entorno limpio. Ejecuta estos
