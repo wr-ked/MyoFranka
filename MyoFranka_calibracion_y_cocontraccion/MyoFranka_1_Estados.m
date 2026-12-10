@@ -12,8 +12,8 @@ function MyoFranka_1_Estados(callback)
 %
 % ESTADOS MUSCULARES: -1=fallo; 0=reposo; 1=biceps;
 %                      2=triceps; 3=cocontraccion
-% GESTO DE CICLO: cocontraccion sostenida publica INICIAR_CICLO.
-% Biceps y triceps individuales no ordenan movimientos del robot.
+% BICEPS sostenido selecciona IDA; TRICEPS sostenido selecciona VUELTA.
+% COCONTRACCION sostenida publica INICIAR_CICLO para el modo seleccionado.
 %
 % SEGURIDAD: este programa NO mueve el robot. Las peticiones HTTP no
 % garantizan por si mismas la novedad ni las marcas de tiempo de las muestras.
@@ -130,7 +130,7 @@ sumaB = 0; sumaT = 0; pos = 1; muestrasEnBuffer = 0;
 envB = NaN; envT = NaN;
 onB = false; onT = false; coON = false;
 estado = int32(-1);
-modo = int32(0);          % Reservado para telemetria; el ciclo no usa modos.
+modo = int32(0);          % 0=sin seleccionar; 1=ida; 2=vuelta.
 listo = false;           % No aceptar gestos hasta reposo estable.
 falloBloqueado = false;  % Si falta EMG, solo se rearma reiniciando.
 desdeEstado = NaN;
@@ -146,7 +146,8 @@ ultimoB = [];
 ultimoT = [];
 
 fprintf('\nLECTURA EMG EN DIRECTO. Pulsa Ctrl+C para terminar.\n');
-fprintf('Cocontraccion sostenida inicia un ciclo; biceps/triceps no mueven el robot.\n\n');
+fprintf(['BICEPS selecciona IDA; TRICEPS selecciona VUELTA; ' ...
+         'cocontraccion solicita el ciclo seleccionado.\n\n']);
 
 %% E. ADQUISICION CONTINUA
 while true
@@ -281,9 +282,16 @@ while true
             orden = 'INICIAR_CICLO';
             listo = false;
             fprintf('>>> COCONTRACCION: SOLICITUD DE CICLO COMPLETO\n');
-        elseif (estado==1 || estado==2) && permanencia>=tiempoIndividual
-            fprintf('Gesto individual detectado; no genera orden para el robot.\n');
+        elseif estado==1 && permanencia>=tiempoIndividual
+            modo = int32(1);
+            orden = 'SELECCIONAR_IDA';
             listo = false;
+            fprintf('>>> MODO SELECCIONADO: IDA\n');
+        elseif estado==2 && permanencia>=tiempoIndividual
+            modo = int32(2);
+            orden = 'SELECCIONAR_VUELTA';
+            listo = false;
+            fprintf('>>> MODO SELECCIONADO: VUELTA\n');
         end
     end
 

@@ -8,7 +8,8 @@ function MyoFranka_3_Completo()
 %
 % ESTADOS MUSCULARES: /emg/state (Int32)
 %   0 = reposo; 1 = biceps; 2 = triceps; 3 = ambos; -1 = error
-% ORDENES: /myofranka/orden (String): INICIAR_CICLO
+% ORDENES: /myofranka/orden (String):
+%   SELECCIONAR_IDA, SELECCIONAR_VUELTA, INICIAR_CICLO
 %
 % SEGURIDAD: este codigo publica INTENCIONES, no mueve el robot.
 % Un nodo ROS 2 independiente debe validar trayectorias, limites, colisiones,

@@ -4,7 +4,7 @@ function MyoFranka_2_Prueba_ROS_SIM()
 % No se necesitan electrodos ni datos de Noraxon.
 % Cada boton fija un estado; REPOSO permite confirmar un gesto nuevo.
 % Se publican /emg/state continuamente y /myofranka/orden al confirmar
-% una cocontraccion. La puerta debe armarse aparte desde reposo.
+% la seleccion de direccion o la cocontraccion. La puerta se arma aparte.
 
 %% A. CONFIGURACION DE ROS 2
 % La puerta y la simulacion ROS 2 utilizan el dominio 10.
@@ -15,7 +15,7 @@ fprintf('MYOFRANKA: ROS_DOMAIN_ID = %d\n',ROS_DOMAIN_ID);
 
 % Topics que consume la puerta de ciclo:
 % /emg/state        std_msgs/Int32
-% /myofranka/orden  std_msgs/String: INICIAR_CICLO
+% /myofranka/orden  String: SELECCIONAR_IDA/VUELTA, INICIAR_CICLO
 estadoTopic = '/emg/state';
 raiz = '/myofranka';
 
@@ -63,11 +63,13 @@ listo = false;           % Debe permanecer en reposo antes de cada gesto.
 fallo = false;           % Un -1 bloquea el ensayo hasta reiniciar.
 reloj = tic;
 ultimoEnvio = -inf;
+modo = 'SIN SELECCION';
 
 fprintf('\nSIMULACION ROS 2. Topics en %s\n',raiz);
 fprintf('La puerta debe armarse aparte con /myofranka/armar mientras EMG=0.\n');
 fprintf('Pulsa REPOSO y mantenlo 350 ms antes de cada gesto.\n');
-fprintf('Para solicitar un ciclo, manten AMBOS 400 ms; se envia INICIAR_CICLO una vez.\n');
+fprintf('BICEPS selecciona IDA; TRICEPS selecciona VUELTA.\n');
+fprintf('Despues de volver a reposo, manten AMBOS 400 ms para ejecutar el modo.\n');
 fprintf('Cierra la ventana para terminar.\n');
 
 while isgraphics(fig)
@@ -105,10 +107,14 @@ while isgraphics(fig)
         elseif listo && estado == 3 && t-desdeEstado >= 0.40
             orden = 'INICIAR_CICLO';
             listo = false;
-        elseif listo && (estado == 1 || estado == 2) && ...
-                t-desdeEstado >= 0.30
+        elseif listo && estado == 1 && t-desdeEstado >= 0.30
+            orden = 'SELECCIONAR_IDA';
+            modo = 'IDA';
             listo = false;
-            fprintf('BICEPS/TRICEPS: no generan orden de ciclo.\n');
+        elseif listo && estado == 2 && t-desdeEstado >= 0.30
+            orden = 'SELECCIONAR_VUELTA';
+            modo = 'VUELTA';
+            listo = false;
         end
     end
 
@@ -130,7 +136,7 @@ while isgraphics(fig)
         if fallo
             texto = sprintf('CONTROL BLOQUEADO | EMG: %d',estado);
         else
-            texto = sprintf('EMG: %d',estado);
+            texto = sprintf('MODO: %s | EMG: %d',modo,estado);
         end
         set(etiqueta,'String',texto);
     end

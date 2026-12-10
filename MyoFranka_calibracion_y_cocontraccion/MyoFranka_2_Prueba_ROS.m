@@ -5,7 +5,7 @@ function MyoFranka_2_Prueba_ROS()
 % Se publica el estado a 50 Hz, sin depender de input() ni de Noraxon.
 % Usamos topics de PRUEBA para no accionar el robot por accidente.
 %
-% Solo AMBOS genera INICIAR_CICLO; BICEPS/TRICEPS no ordenan movimientos.
+% BICEPS selecciona IDA; TRICEPS selecciona VUELTA; AMBOS ejecuta el modo.
 % La pulsacion queda activa hasta pulsar REPOSO.
 % El ciclo se solicita una sola vez; para repetir hay que volver a REPOSO.
 
@@ -65,7 +65,7 @@ uicontrol(fig,'Style','pushbutton','String','REINICIAR PRUEBA', ...
     'Callback',@(~,~) setappdata(fig,'reiniciar',true));
 
 %% C. MAQUINA DE ESTADOS Y ENVIO PERIODICO
-modo = int32(0);          % Reservado para telemetria.
+modo = int32(0);          % 0=sin seleccionar; 1=ida; 2=vuelta.
 estadoAnterior = int32(-2);
 desdeEstado = 0;
 listo = false;           % Debe permanecer en reposo antes de cada gesto.
@@ -75,7 +75,8 @@ ultimoEnvio = -inf;
 
 fprintf('\nPRUEBA ROS 2. Topics en %s\n',raiz);
 fprintf('Pulsa REPOSO y mantenlo 350 ms antes de cada orden.\n');
-fprintf('Para solicitar un ciclo, manten AMBOS 400 ms y despues REPOSO.\n');
+fprintf('BICEPS selecciona IDA; TRICEPS selecciona VUELTA.\n');
+fprintf('Despues de volver a reposo, manten AMBOS 400 ms para ejecutar.\n');
 fprintf('Cierra la ventana para terminar.\n');
 
 while isgraphics(fig)
@@ -114,10 +115,14 @@ while isgraphics(fig)
         elseif listo && estado == 3 && t-desdeEstado >= 0.40
             orden = 'INICIAR_CICLO';
             listo = false;
-        elseif listo && (estado == 1 || estado == 2) && ...
-                t-desdeEstado >= 0.30
+        elseif listo && estado == 1 && t-desdeEstado >= 0.30
+            orden = 'SELECCIONAR_IDA';
+            modo = int32(1);
             listo = false;
-            fprintf('Gesto individual detectado; no genera orden.\n');
+        elseif listo && estado == 2 && t-desdeEstado >= 0.30
+            orden = 'SELECCIONAR_VUELTA';
+            modo = int32(2);
+            listo = false;
         end
     end
 
