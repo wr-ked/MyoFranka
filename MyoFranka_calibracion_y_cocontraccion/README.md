@@ -1,185 +1,205 @@
-# Calibración y cocontracción MyoFranka
+# MATLAB: calibración existente y control por EMG
 
-Este directorio contiene el flujo MATLAB utilizado para adquirir la señal EMG
-del sistema Noraxon MR3, clasificarla y publicar estados y órdenes ROS 2.
-Permite calibrar el bíceps y el tríceps, comprobar la clasificación sin mover el
-robot y activar, posteriormente, la puerta de control MyoFranka.
+Esta carpeta contiene el flujo MATLAB de MyoFranka: lectura de canales del
+Noraxon MR3, clasificación de actividad muscular y publicación opcional de
+estados/órdenes ROS 2. También incluye programas de prueba con botones que no
+requieren electrodos.
 
-El código MATLAB **no controla articulaciones ni motores**. Solo clasifica EMG
-y publica mensajes ROS 2. El movimiento real lo decide una instancia independiente
-del receptor y del sistema pick-and-place.
+> **Importante:** en esta carpeta no hay un programa que realice una
+> calibración nueva. `MyoFranka_1_Estados.m` carga
+> `calibracion_MyoFranka.mat` y detiene la ejecución si falta, si su estructura
+> no es válida o si sus parámetros no coinciden con la adquisición.
 
 ## Archivos
 
-- `MyoFranka_1_Estados.m`: adquiere datos del MR3 por HTTP, carga la
-  calibración, filtra y rectifica las señales y ejecuta la máquina de estados.
-- `MyoFranka_3_Completo.m`: crea los publicadores ROS 2 y ejecuta el flujo completo
-  desde la adquisición hasta los topics de estado y órdenes.
-- `MyoFranka_2_Prueba_ROS.m`: genera estados, modos y órdenes de prueba para
-  comprobar la integración ROS 2.
-- `MyoFranka_2_Prueba_ROS_SIM.m`: variante orientada a probar selección y
-  cocontracción junto a la simulación.
-- `prueba_MATLAB_ordenes.m`: utilidad sencilla para publicar una orden
-  `INICIAR_CICLO` manualmente.
-- `calibracion_MyoFranka.mat`: parámetros cargados por el flujo de estados.
-- `myofranka_receptor_fr3.py`: punto de entrada compatible que delega en
-  `myofranka_receptor_fr3.py` del paquete `fr3_pick_and_place`.
-
-## Estados EMG
-
-La clasificación usa estos valores:
-
-| Valor | Estado |
-|---:|---|
-| `-1` | Error o señal inválida |
-| `0` | Reposo |
-| `1` | Bíceps |
-| `2` | Tríceps |
-| `3` | Cocontracción |
-
-El flujo requiere volver a un reposo estable antes de aceptar otro gesto. Los
-tiempos principales se toman de `MyoFranka_1_Estados.m`:
-
-- Bíceps sostenido: aproximadamente `0.30 s`, para publicar una selección de ida.
-- Tríceps sostenido: aproximadamente `0.30 s`, para publicar una selección de vuelta.
-- Cocontracción sostenida: aproximadamente `0.40 s`, para publicar
-  `INICIAR_CICLO`.
-- Reposo: aproximadamente `0.35 s`, para armar la detección del siguiente gesto.
-
-Los tiempos exactos se pueden ajustar en la configuración del archivo de estados
-después de validar su comportamiento con las señales reales.
-
-## Flujo de ROS 2
-
-`MyoFranka_3_Completo.m` comienza por defecto en modo de prueba:
-
-```matlab
-soloPruebas = true;
-```
-
-En ese modo publica:
-
-- Estado: `/emg/state_test`
-- Órdenes: `/myofranka_test/orden`
-
-Cuando `soloPruebas` cambia a `false`, publica los topics reales:
-
-- Estado: `/emg/state`
-- Órdenes: `/myofranka/orden`
-
-Solo debe cambiarse a `false` después de verificar la adquisición y disponer de
-la configuración segura descrita en
-[la guía de hardware](../fr3_pick_and_place/GUIA_PUESTA_EN_MARCHA_ROBOT.md).
-
-Las órdenes reconocidas por el flujo MATLAB son:
-
-- `SELECCIONAR_IDA`
-- `SELECCIONAR_VUELTA`
-- `INICIAR_CICLO`
-
-Sin embargo, el receptor incluido en `fr3_pick_and_place` actualmente rechaza
-las órdenes de selección y solo acepta `INICIAR_CICLO`. No existe todavía una
-variante de vuelta implementada en el nodo C++: una orden de cocontracción inicia
-el único ciclo actual definido en `pick_and_place.yaml`.
+| Archivo | Uso |
+|---|---|
+| `MyoFranka_1_Estados.m` | Lee el endpoint HTTP `/samples` del MR3, procesa los canales calibrados, clasifica estados y opcionalmente llama una función callback. Por sí solo no publica en ROS 2. |
+| `MyoFranka_2_Prueba_ROS.m` | Interfaz manual para probar ROS 2 en topics aislados `/emg/state_test` y `/myofranka_test/...`. No controla el robot ni se conecta a Noraxon. |
+| `MyoFranka_2_Prueba_ROS_SIM.m` | Interfaz manual para la simulación integrada. Publica `/emg/state` y `/myofranka/orden` en `ROS_DOMAIN_ID=10`. |
+| `MyoFranka_3_Completo.m` | Une la lectura EMG de `MyoFranka_1_Estados.m` con publicadores ROS 2. Empieza en modo de prueba aislado (`soloPruebas=true`). |
+| `myofranka_receptor_fr3.py` | Lanzador de compatibilidad que delega en el ejecutable del paquete ROS 2; la puerta de ciclo mantenida está en `fr3_pick_and_place/scripts/`. |
+| `prueba_MATLAB_ordenes.m` | Publicador interactivo aislado de `/myofranka_test/orden`; sirve para comprobar envío, no para iniciar el ciclo integrado. |
+| `calibracion_MyoFranka.mat` | Archivo de calibración que carga el paso 1. No se modifica automáticamente. |
 
 ## Requisitos
 
-- MATLAB con soporte ROS 2 habilitado.
-- Acceso de red al Noraxon MR3.
-- ROS 2 Jazzy en el PC de adquisición o una distribución compatible validada.
-- RMW/DDS con el mismo `ROS_DOMAIN_ID` que el PC que ejecuta la puerta y el
-  robot o simulación.
-- El archivo `calibracion_MyoFranka.mat` cargado desde esta carpeta.
+- MATLAB con **ROS Toolbox** para los scripts que usan `ros2node`,
+  `ros2publisher` y `ros2message`.
+- Para adquisición real, Noraxon MR3 con HTTP Streaming y `/samples`
+  accesible desde el equipo donde se ejecuta MATLAB.
+- Canales, índice de cada músculo, formato de señal, frecuencia y ventana
+  compatibles con el archivo `.mat`.
+- Para integración ROS 2: workspace compilado y cargado, conectividad DDS y
+  el mismo `ROS_DOMAIN_ID` en MATLAB y los nodos ROS 2.
 
-Antes de ejecutar el flujo real, revise en `MyoFranka_1_Estados.m`:
+Los valores de adquisición configurados en `MyoFranka_1_Estados.m` son MR3
+`192.168.1.127:9220`, señal `RAW`, frecuencia `1500 Hz`, ventana `0.10 s`,
+timeout HTTP de `0.6 s` y límite de ausencia de muestras de `0.8 s`. Deben
+coincidir con el equipo y la calibración local; cámbialos solo después de
+verificar ambos extremos.
 
-- Dirección IP y puerto del MR3.
-- Índices de los canales de bíceps y tríceps.
-- Modo de señal RAW o ENV.
-- Frecuencia de adquisición.
-- Umbrales de clasificación.
-- Ruta y contenido de `calibracion_MyoFranka.mat`.
+La estructura `calibracion` debe incluir `modoSenal`, `Fs`, `ventanaSeg`,
+`indiceFlexor`, `indiceExtensor`, `offsetF`, `offsetE`, `baseF`, `baseE`,
+`umbralF`, `umbralE`, `umbralF_off` y `umbralE_off`. El script valida estos
+campos y que los umbrales OFF sean inferiores a los ON.
 
-No modifique ni sustituya el archivo de calibración sin documentar los valores,
-ejecutar primero los programas de prueba y revisar los estados publicados.
+## Estados y órdenes
 
-## Uso básico de prueba
+| Valor EMG | Significado |
+|---:|---|
+| `-1` | Señal ausente, inválida o fallo bloqueante. |
+| `0` | Reposo. |
+| `1` | Biceps (flexor en la calibración). |
+| `2` | Triceps (extensor en la calibración). |
+| `3` | Cocontracción. |
 
-1. Cambie al directorio del proyecto en MATLAB.
-2. Mantenga `soloPruebas = true` en `MyoFranka_3_Completo.m`.
-3. Compruebe que la dirección del MR3 coincide con el equipo disponible.
-4. Ejecute `MyoFranka_3_Completo.m`.
-5. Desde otra terminal, observe los datos simulados de prueba:
+El paso 1 usa filtros de envolvente y umbrales con histéresis; requiere reposo
+estable antes de aceptar otro gesto. Los tiempos configurados son `0.30 s`
+para una selección individual, `0.40 s` para cocontracción y `0.35 s` para
+reposo. Una falta prolongada de datos bloquea la sesión hasta reiniciar el
+paso 1.
 
-```bash
-source /opt/ros/jazzy/setup.bash
-ros2 topic echo /emg/state_test
+El flujo MATLAB puede producir:
+
+- `SELECCIONAR_IDA` para biceps sostenido.
+- `SELECCIONAR_VUELTA` para triceps sostenido.
+- `INICIAR_CICLO` para cocontracción sostenida.
+
+La puerta integrada acepta ambas órdenes de selección y conserva el sentido
+hasta la siguiente selección o reinicio. Antes de iniciar el ciclo, configura
+el nodo MoveIt mediante `/pick_and_place/set_direction` (`std_srvs/srv/SetBool`:
+`true` = IDA, `false` = VUELTA). `INICIAR_CICLO` ejecuta las mismas posturas
+articulares en el sentido seleccionado.
+
+## Probar sin Noraxon
+
+### Prueba aislada de topics
+
+Con el workspace ROS 2 cargado en el entorno de MATLAB, ejecuta:
+
+```matlab
+MyoFranka_2_Prueba_ROS
 ```
 
-También puede observar las órdenes de prueba:
+Los botones publican en `/emg/state_test` y `/myofranka_test/...`, no en los
+topics consumidos por la puerta integrada. `prueba_MATLAB_ordenes.m` también
+usa `/myofranka_test/orden`. Estas opciones son para inspeccionar la
+comunicación sin activar el flujo integrado.
 
-```bash
-ros2 topic echo /myofranka_test/orden
-```
+### Prueba de la integración con simulación
 
-Sin electrodos o con la adquisición desconectada no se debe interpretar una
-clasificación como válida. Compruebe primero que el MR3 entrega muestras,
-reposo estable, bíceps, tríceps y cocontracción sin activar ningún movimiento.
+1. Compila el workspace y carga el entorno:
 
-## Conectar con la simulación
+   ```bash
+   source /opt/ros/jazzy/setup.bash
+   source install/setup.bash
+   ```
+2. En la terminal de ROS, elige el dominio `10` e inicia la simulación:
 
-Para integrar MATLAB con la simulación FR3:
+   ```bash
+   export ROS_DOMAIN_ID=10
+   ros2 launch fr3_pick_and_place simulation.launch.py \
+     use_rviz:=true run_sequence:=true
+   ```
+3. En una segunda terminal, usa el mismo dominio e inicia la puerta:
 
-1. Inicie la simulación con:
+   ```bash
+   source /opt/ros/jazzy/setup.bash
+   source install/setup.bash
+   export ROS_DOMAIN_ID=10
+   ros2 run fr3_pick_and_place myofranka_receptor_fr3.py
+   ```
+4. En MATLAB, inicia el simulador de botones:
 
-```bash
-source /opt/ros/jazzy/setup.bash
-cd ~/UA/MyoFranka
-source install/setup.bash
-ros2 launch fr3_pick_and_place simulation.launch.py \
-  use_rviz:=false run_sequence:=true
-```
+   ```matlab
+   MyoFranka_2_Prueba_ROS_SIM
+   ```
 
-2. Inicie la puerta EMG con permisos habilitados únicamente para la simulación:
+   El script configura el dominio ROS 2 `10` antes de crear su nodo.
+5. Deja el estado en reposo y, desde una terminal con el mismo dominio, arma
+   la puerta:
 
-```bash
-source /opt/ros/jazzy/setup.bash
-source ~/UA/MyoFranka/install/setup.bash
-ros2 run fr3_pick_and_place myofranka_receptor_fr3.py --ros-args \
-  -p permitir_movimiento:=true \
-  -p mapa_verificado:=true \
-  -p habilitar_pinza:=true
-```
+   ```bash
+   ros2 service call /myofranka/armar std_srvs/srv/Trigger "{}"
+   ```
+6. El modo inicial es IDA. Deja reposar la señal, arma la puerta y pulsa
+   **AMBOS (3)**. El ciclo deja el cubo en el extremo de destino y la puerta se
+   desarma al terminar.
+7. Para probar VUELTA, después del ciclo vuelve a reposo, pulsa
+   **TRICEPS (2)** para seleccionar VUELTA y vuelve a reposo. Arma otra vez y
+   pulsa **AMBOS (3)**. La simulación devuelve el cubo al extremo inicial.
 
-3. Configure el mismo `ROS_DOMAIN_ID` en MATLAB y en ambos PC si se usa una
-   adquisición remota.
-4. Cambie `soloPruebas = false` en `MyoFranka_3_Completo.m`.
-5. Espere muestras recientes de `/emg/state`.
-6. Arme explícitamente la puerta:
+La simulación no inicia automáticamente la puerta EMG. Una ejecución VUELTA
+requiere que el objeto esté en el punto `place`; la prueba anterior lo deja allí
+al terminar IDA. Esta prueba solo comprueba la ruta de órdenes y la secuencia
+cinemática; no demuestra que la señal, el agarre o el movimiento sean seguros
+para hardware real.
 
-```bash
-ros2 service call /myofranka/armar std_srvs/srv/Trigger "{}"
-```
+## Adquisición Noraxon y MATLAB completo
 
-Una cocontracción sostenida debe publicar `INICIAR_CICLO` y iniciar el único
-ciclo disponible. Una vez finalizado, la puerta queda desarmada y requiere volver
-a llamar al servicio `/myofranka/armar`.
+`MyoFranka_3_Completo` crea publicadores ROS 2 y llama al paso 1 mediante un
+callback. Por seguridad, `soloPruebas` comienza en `true`, por lo que publica
+en `/emg/state_test` y `/myofranka_test/orden`. En ese modo **no** se conecta a
+la puerta integrada, que escucha `/emg/state` y `/myofranka/orden`.
 
-El procedimiento completo de red entre dos PC está documentado en
-[la guía de EMG y simulación](../fr3_pick_and_place/GUIA_EMG_RED_SIMULACION.md).
+El modo de prueba debe permanecer habilitado para desarrollo aislado. No
+cambies `soloPruebas` a `false` ni conectes el flujo a los topics integrados
+hasta verificar dominio, suscriptores, calibración, configuración de
+movimiento, escena y procedimiento de parada con el responsable del puesto.
+Publicar una intención EMG no sustituye una parada de emergencia.
 
-## Uso con hardware real
+Al comenzar, `MyoFranka_1_Estados`:
 
-No active los topics reales ni habilite los parámetros físicos hasta completar:
+1. Carga y valida el archivo `calibracion_MyoFranka.mat` de esta misma carpeta.
+2. Comprueba que el MR3 entrega ambos canales y que la configuración de señal
+   coincide con la calibración.
+3. Filtra la señal y publica al callback los estados y las órdenes reconocidas.
+4. Emite estado `-1` si se detecta ausencia prolongada de datos.
 
-- Calibración y validación de reposo, bíceps, tríceps y cocontracción.
-- Comprobación de límites, colisiones y trayectoria del FR3.
-- Validación de la pinza, el objeto y la escena real.
-- Comprobación de parada de emergencia y autorización del responsable del puesto.
+No se garantiza la frescura de muestras HTTP mediante marcas de tiempo MR3:
+el código descarta lotes RAW idénticos repetidos como protección conservadora,
+pero esto no reemplaza una verificación del transporte y del equipo.
 
-Para el lanzamiento integrado y los procedimientos de seguridad, consulte
-[la guía de puesta en marcha del FR3](../fr3_pick_and_place/GUIA_PUESTA_EN_MARCHA_ROBOT.md).
+## Interfaces ROS 2 del flujo integrado
 
-La pérdida de EMG bloquea nuevas solicitudes, pero no interrumpe un ciclo ya
-iniciado. La puerta de software no sustituye el paro físico ni los procedimientos
-de seguridad del puesto.
+El nodo de puerta `myofranka_receptor_fr3.py`, que pertenece al paquete
+`fr3_pick_and_place`, usa:
+
+| Tipo | Nombre | Contenido/función |
+|---|---|---|
+| Topic | `/emg/state` (`std_msgs/Int32`) | Estado EMG reciente. |
+| Topic | `/myofranka/orden` (`std_msgs/String`) | Selección `SELECCIONAR_IDA`/`SELECCIONAR_VUELTA` o `INICIAR_CICLO`. |
+| Topic | `/myofranka/estado_control` (`std_msgs/String`) | Estado legible de la puerta. |
+| Servicio | `/myofranka/armar` (`std_srvs/Trigger`) | Arma para un ciclo tras validar reposo, señal y banderas. |
+| Servicio | `/myofranka/desarmar` (`std_srvs/Trigger`) | Impide nuevas órdenes; no detiene un ciclo ya iniciado. |
+
+La puerta se inicia desarmada y con sentido IDA. `SELECCIONAR_IDA` y
+`SELECCIONAR_VUELTA` actualizan el sentido sin iniciar movimiento. Al recibir
+`INICIAR_CICLO`, la puerta envía el sentido seleccionado al servicio
+`/pick_and_place/set_direction` y solo después llama a
+`/pick_and_place/start_cycle`. Además de reposo reciente, requiere
+`permitir_movimiento`, `mapa_verificado` y `habilitar_pinza`; estos parámetros
+son falsos por defecto en el lanzamiento de hardware. Un timeout de EMG bloquea
+nuevas órdenes. Una pérdida de señal después de comenzar el movimiento no
+cancela el ciclo.
+
+IDA usa `approach_pick`/`pick` como origen y `approach_place`/`place` como
+destino; VUELTA invierte esos pares. La dirección no puede cambiarse durante
+un ciclo. Para ejecutar VUELTA, el objeto debe estar en el punto `place`; en
+simulación, ejecuta primero un ciclo IDA.
+
+## Solución de problemas
+
+- **Falta calibración o campos:** comprueba que el `.mat` contiene la variable
+  `calibracion` con los campos requeridos; no se genera en estos scripts.
+- **Sin canales MR3:** verifica HTTP Streaming, IP/puerto, índices y que llegan
+  muestras de ambos músculos.
+- **Aviso de configuración incompatible:** compara `RAW`/`ENV`, `Fs`, ventana e
+  índices con la adquisición usada para obtener el `.mat`.
+- **MATLAB no ve ROS 2:** revisa ROS Toolbox, el entorno ROS cargado en MATLAB,
+  el dominio DDS y la conectividad de red.
+- **La puerta no recibe el estado:** confirma que el publicador usa
+  `/emg/state` (no `/emg/state_test`) y el mismo `ROS_DOMAIN_ID`.
+- **Orden rechazada:** revisa `/myofranka/estado_control`, la señal EMG, el
+  estado armado y que el valor publicado sea exactamente `INICIAR_CICLO`.
