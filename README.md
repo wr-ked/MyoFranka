@@ -19,12 +19,12 @@ El repositorio es un workspace de ROS 2 con dos submódulos:
 |---|---|
 | `src/` | Código de Franka ROS 2 y dependencias del workspace; submódulo upstream en la rama `jazzy`. |
 | `fr3_pick_and_place/` | Paquete propio `fr3_pick_and_place`: secuencia MoveIt, simulación de pinza y puerta de control EMG. |
-| `MyoFranka_calibracion_y_cocontraccion/` | Scripts MATLAB para leer Noraxon MR3, procesar EMG y probar/publicar estados y órdenes ROS 2. |
+| `MyoFranka_EMG_MATLAB/` | Última versión MATLAB: calibración, lectura Noraxon MR3, estados EMG y publicación de órdenes ROS 2. |
 | `build/`, `install/`, `log/` | Salidas locales de colcon; no son código fuente ni se deben versionar. |
 
 Documentación específica:
 
-- [Scripts MATLAB y conexión EMG](MyoFranka_calibracion_y_cocontraccion/README.md)
+- [Scripts MATLAB y conexión EMG](MyoFranka_EMG_MATLAB/README.md)
 - [Paquete ROS 2 de pick-and-place](fr3_pick_and_place/README.md)
 
 ## Requisitos
@@ -109,7 +109,8 @@ simulación para restaurar el objeto a su pose inicial.
 
 ## Prueba de órdenes EMG simuladas
 
-El script MATLAB `MyoFranka_2_Prueba_ROS_SIM.m` simula los estados mediante
+El script MATLAB `MyoFranka_2_Prueba_ROS_SIM.m` de `MyoFranka_EMG_MATLAB/`
+simula los estados mediante
 botones y se conecta al dominio ROS 2 `10`. La simulación del paquete no inicia
 por sí sola la puerta EMG; para probar la integración:
 
@@ -158,8 +159,9 @@ responsable del puesto. Consulta [las limitaciones y parámetros del paquete](fr
   que ya haya comenzado.
 - La simulación mueve el cubo como objeto de la escena de MoveIt; no simula
   dinámica ni confirma que el agarre funcionaría en el mundo físico.
-- No hay una rutina de calibración EMG nueva en la carpeta MATLAB: se carga la
-  estructura existente de `calibracion_MyoFranka.mat`.
+- El paso 1 carga `calibracion_MyoFranka.mat`, nombre normalizado del archivo
+  incluido en `MyoFranka_EMG_MATLAB/`. El calibrador guarda el mismo nombre
+  junto a su carpeta.
 
 ## Licencias
 

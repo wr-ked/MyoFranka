@@ -155,13 +155,15 @@ calibracion.repeticionesF = refF;
 calibracion.repeticionesE = refE;
 calibracion.fecha = datestr(now);
 
-save('calibracion_MyoFranka.mat','calibracion');
+carpeta = fileparts(mfilename('fullpath'));
+archivoCal = fullfile(carpeta, 'calibracion_MyoFranka.mat');
+save(archivoCal,'calibracion');
 fprintf('\n===== CALIBRACION FINALIZADA =====\n');
 fprintf('Flexor: reposo=%.3f, referencia=%.3f, ON=%.3f, OFF=%.3f\n', ...
     baseF, referenciaF, umbralF, umbralF_off);
 fprintf('Extensor: reposo=%.3f, referencia=%.3f, ON=%.3f, OFF=%.3f\n', ...
     baseE, referenciaE, umbralE, umbralE_off);
-fprintf('Guardado: calibracion_MyoFranka.mat\n');
+fprintf('Guardado: %s\n', archivoCal);
 end
 
 function [f,e] = recoger(url, opts, idxF, idxE, duracion)
