@@ -108,10 +108,16 @@ clasifica la señal como:
 
 La calibración se carga desde
 [`calibracion_MyoFranka.mat`](MyoFranka_calibracion_y_cocontraccion/calibracion_MyoFranka.mat).
-El bíceps mantenido aproximadamente `0.30 s` selecciona ida; el tríceps durante
-el mismo tiempo selecciona vuelta. La cocontracción mantenida aproximadamente
-`0.40 s` solicita la secuencia seleccionada. Cada gesto requiere volver a reposo
-estable aproximadamente `0.35 s` antes de reconocer el siguiente.
+El bíceps mantenido aproximadamente `0.30 s` puede publicar la intención
+`SELECCIONAR_IDA`; el tríceps durante el mismo tiempo puede publicar
+`SELECCIONAR_VUELTA`. La cocontracción mantenida aproximadamente `0.40 s`
+publica `INICIAR_CICLO`. Cada gesto requiere volver a reposo estable
+aproximadamente `0.35 s` antes de reconocer el siguiente.
+
+En la versión actual de la puerta ROS 2 solo se acepta la orden
+`INICIAR_CICLO` para iniciar el recorrido. Las órdenes de selección de ida o
+vuelta no cambian el movimiento: no hay implementado un segundo servicio ni una
+variante de vuelta en el nodo C++ actual.
 
 [`MyoFranka_3_Completo.m`](MyoFranka_calibracion_y_cocontraccion/MyoFranka_3_Completo.m)
 publica estos datos mediante ROS 2. Por seguridad, empieza con
@@ -136,23 +142,21 @@ Antes de armar, exige:
 - `permitir_movimiento=true`.
 - `mapa_verificado=true`.
 - `habilitar_pinza=true`.
-- Servicios `/pick_and_place/start_cycle` y
-  `/pick_and_place/start_return_cycle` disponibles.
+- Servicio `/pick_and_place/start_cycle` disponible.
 - EMG válida y reciente.
 - Reposo EMG estable.
 
-Tras armar para un ciclo, el bíceps selecciona ida y el tríceps vuelta; después
-de volver a reposo, una cocontracción inicia el modo seleccionado. Al aceptar la
-cocontracción, el sistema queda ocupado y desarmado; hay que armarlo de nuevo
+Tras armar para un ciclo, una cocontracción sostenida inicia el recorrido
+único implementado. Al aceptar la cocontracción, el sistema queda ocupado y
+desarmado; hay que armarlo de nuevo
 para el siguiente ciclo. La pérdida de EMG bloquea nuevas órdenes, pero no
 cancela un ciclo que ya haya comenzado: para eso se debe usar el procedimiento
 físico de parada de emergencia.
 
 ### 3. Secuencia robótica
 
-El nodo C++ expone `/pick_and_place/start_cycle` para ida y
-`/pick_and_place/start_return_cycle` para vuelta. Ambos comienzan en `home`;
-vuelta invierte origen y destino, usando los mismos waypoints:
+El nodo C++ expone únicamente `/pick_and_place/start_cycle`. La secuencia
+comienza en `home` y utiliza estos segmentos:
 
 1. Ir a `home`.
 2. Ir a `approach_pick`.
@@ -163,9 +167,6 @@ vuelta invierte origen y destino, usando los mismos waypoints:
 7. Abrir la pinza.
 8. Retirarse de `place` pasando de nuevo por `approach_place`.
 9. Volver a `home` y cerrar la pinza.
-
-Para la vuelta, el robot recoge en `place` y devuelve el objeto a `pick`.
-La puerta no comprueba dónde está el objeto antes de solicitar el recorrido.
 
 Cada tramo se planifica de forma independiente con MoveIt a partir de objetivos
 articulares. No se garantiza una trayectoria cartesiana recta entre waypoints.
