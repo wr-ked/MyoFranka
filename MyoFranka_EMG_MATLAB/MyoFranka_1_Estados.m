@@ -12,8 +12,10 @@ function MyoFranka_1_Estados(callback)
 %
 % ESTADOS MUSCULARES: -1=fallo; 0=reposo; 1=biceps;
 %                      2=triceps; 3=cocontraccion
-% BICEPS sostenido selecciona IDA; TRICEPS sostenido selecciona VUELTA.
-% COCONTRACCION sostenida publica INICIAR_CICLO para el modo seleccionado.
+% SELECCION: 0=sin seleccionar; 1=IDA; 2=VUELTA.
+% Biceps durante 0.30 s: SELECCIONAR_IDA.
+% Triceps durante 0.30 s: SELECCIONAR_VUELTA.
+% Cocontraccion durante 0.40 s: INICIAR_CICLO (no cambia seleccion).
 %
 % SEGURIDAD: este programa NO mueve el robot. Las peticiones HTTP no
 % garantizan por si mismas la novedad ni las marcas de tiempo de las muestras.
@@ -24,6 +26,7 @@ end
 
 %% A. CONFIGURACION DE ADQUISICION
 ipMR3 = '192.168.1.127';
+%ipMR3 = '172.27.202.202';
 puerto = 9220;
 modoSenal = 'RAW';     % Debe coincidir con la calibracion y con MR3.
 Fs = 1500;            % Frecuencia real configurada en MR3, en Hz.
@@ -31,7 +34,7 @@ ventanaSeg = 0.10;    % 100 ms: media movil causal para la envolvente.
 timeoutHTTP = 0.6;    % Espera maxima por peticion; NO es una pausa fija.
 limiteSinDatos = 0.8; % Bloquear si faltan muestras frescas demasiado tiempo.
 
-% AJUSTES DE LA MAQUINA DE ESTADOS
+% AJUSTES DE RECONOCIMIENTO DE GESTOS Y SELECCION IDA/VUELTA
 % 0.65 significa que para detectar la cocontraccion basta con alcanzar
 % el 65%% del tramo entre reposo y umbral ON INDIVIDUAL, en AMBOS musculos.
 % BAJAR a 0.60 la hace mas sensible; SUBIR a 0.75 la hace mas estricta.
@@ -53,6 +56,9 @@ if ~isfield(s, 'calibracion')
     error('El archivo .mat no contiene la estructura calibracion.');
 end
 cal = s.calibracion;
+% UMBRALES DE ACTIVACION INDIVIDUAL
+cal.umbralF = 55;       % Biceps (antes 47.82)
+cal.umbralE = 65;       % Triceps (antes 58.51)
 campos = {'modoSenal','Fs','ventanaSeg','indiceFlexor','indiceExtensor', ...
           'offsetF','offsetE','baseF','baseE','umbralF','umbralE', ...
           'umbralF_off','umbralE_off'};
@@ -130,7 +136,7 @@ sumaB = 0; sumaT = 0; pos = 1; muestrasEnBuffer = 0;
 envB = NaN; envT = NaN;
 onB = false; onT = false; coON = false;
 estado = int32(-1);
-modo = int32(0);          % 0=sin seleccionar; 1=ida; 2=vuelta.
+modo = int32(0);          % Seleccion: 0=NINGUNA, 1=IDA, 2=VUELTA.
 listo = false;           % No aceptar gestos hasta reposo estable.
 falloBloqueado = false;  % Si falta EMG, solo se rearma reiniciando.
 desdeEstado = NaN;
@@ -146,8 +152,8 @@ ultimoB = [];
 ultimoT = [];
 
 fprintf('\nLECTURA EMG EN DIRECTO. Pulsa Ctrl+C para terminar.\n');
-fprintf(['BICEPS selecciona IDA; TRICEPS selecciona VUELTA; ' ...
-         'cocontraccion solicita el ciclo seleccionado.\n\n']);
+fprintf('BICEPS selecciona IDA; TRICEPS selecciona VUELTA; AMBOS inicia ciclo.\n');
+fprintf('Reposo %.2f s antes de cada gesto; 0.30 s individual, 0.40 s cocontraccion.\n\n',tiempoReposo);
 
 %% E. ADQUISICION CONTINUA
 while true
@@ -276,31 +282,30 @@ while true
         desdeReposo = NaN;
     end
 
+    % Mismo protocolo que MyoFranka_2_Prueba_ROS_SIM2:
+    % seleccionar con un musculo, volver a reposo y confirmar con AMBOS.
     if ~falloBloqueado && listo && isfinite(desdeEstado)
         permanencia = ahora-desdeEstado;
         if estado==3 && permanencia>=tiempoCo
             orden = 'INICIAR_CICLO';
             listo = false;
-            fprintf('>>> COCONTRACCION: SOLICITUD DE CICLO COMPLETO\n');
         elseif estado==1 && permanencia>=tiempoIndividual
-            modo = int32(1);
+            modo = int32(1); % IDA
             orden = 'SELECCIONAR_IDA';
             listo = false;
-            fprintf('>>> MODO SELECCIONADO: IDA\n');
         elseif estado==2 && permanencia>=tiempoIndividual
-            modo = int32(2);
+            modo = int32(2); % VUELTA
             orden = 'SELECCIONAR_VUELTA';
             listo = false;
-            fprintf('>>> MODO SELECCIONADO: VUELTA\n');
         end
     end
 
     if ~isempty(orden)
-        fprintf('>>> ORDEN: %s\n',orden);
+        fprintf('>>> ORDEN: %s | SELECCION=%s\n',orden,nombreModo(modo));
     end
     if toc(relojPantalla)>=0.5
-        fprintf('EMG=%d | Biceps=%.2f Triceps=%.2f | LISTO=%d\n', ...
-            estado,envB,envT,listo);
+        fprintf('SELECCION=%s | EMG=%d | Biceps=%.2f Triceps=%.2f | LISTO=%d\n', ...
+            nombreModo(modo),estado,envB,envT,listo);
         if falloBloqueado
             fprintf(2,'BLOQUEADO: reinicia tras comprobar MR3.\n');
         end
@@ -344,5 +349,13 @@ switch double(estado)
     case 2, nombre='TRICEPS';
     case 3, nombre='COCONTRACCION';
     otherwise, nombre='ERROR';
+end
+end
+
+function nombre = nombreModo(modo)
+switch double(modo)
+    case 1, nombre='IDA';
+    case 2, nombre='VUELTA';
+    otherwise, nombre='SIN SELECCION';
 end
 end
