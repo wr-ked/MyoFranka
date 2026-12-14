@@ -26,6 +26,185 @@ Documentación específica:
 
 - [Scripts MATLAB y conexión EMG](MyoFranka_EMG_MATLAB/README.md)
 - [Paquete ROS 2 de pick-and-place](fr3_pick_and_place/README.md)
+- [Guía paso a paso de puesta en marcha en el laboratorio](fr3_pick_and_place/GUIA_PUESTA_EN_MARCHA_ROBOT.md)
+- [Guía paso a paso de EMG y simulación](fr3_pick_and_place/GUIA_EMG_RED_SIMULACION.md)
+
+## Flujo completo de funcionamiento
+
+El sistema separa adquisición EMG, detección de gestos, autorización ROS 2 y
+planificación de movimiento. Cada capa puede probarse por separado:
+
+```text
+Noraxon MR3
+    |
+    | HTTP /samples
+    v
+MATLAB
+  MyoFranka_1_Estados.m
+  - lee RAW o envolvente
+  - calcula los estados EMG
+  - exige reposo estable antes de confirmar gestos
+    |
+    | /emg/state       std_msgs/Int32
+    | /myofranka/orden std_msgs/String
+    v
+Puerta de control ROS 2
+  myofranka_receptor_fr3.py
+    - valida señal reciente
+    - exige reposo estable
+    - exige armado manual
+    - aplica las barreras de seguridad
+    v
+Servicios /pick_and_place
+    - selecciona IDA o VUELTA
+    - solicita el ciclo
+    v
+Nodo de secuencia MoveIt
+  - planifica los waypoints
+  - abre/cierra la pinza
+  - ejecuta el ciclo en la simulación o en el hardware
+```
+
+Estados publicados por MATLAB:
+
+| Estado | Significado | Efecto |
+|---:|---|---|
+| `-1` | Señal inválida o pérdida de datos | Bloquea nuevas solicitudes |
+| `0` | Reposo | Permite volver a la puerta a condición de armado |
+| `1` | Bíceps sostenido | Selecciona el sentido IDA |
+| `2` | Tríceps sostenido | Selecciona el sentido VUELTA |
+| `3` | Cocontracción sostenida | Solicita `INICIAR_CICLO` |
+
+### Ruta 1: prueba sin Noraxon ni hardware
+
+Esta ruta se utiliza primero para validar MATLAB, ROS 2 y la puerta:
+
+1. Compila el workspace y carga el entorno ROS 2:
+
+   ```bash
+   source /opt/ros/jazzy/setup.bash
+   cd ~/UA/MyoFranka
+   colcon build --packages-up-to fr3_pick_and_place --symlink-install
+   source install/setup.bash
+   export ROS_DOMAIN_ID=10
+   ```
+
+2. Inicia la simulación con hardware falso y RViz:
+
+   ```bash
+   ros2 launch fr3_pick_and_place simulation.launch.py \
+     use_rviz:=true run_sequence:=true
+   ```
+
+3. Inicia la puerta de EMG en otra terminal:
+
+   ```bash
+   export ROS_DOMAIN_ID=10
+   source /opt/ros/jazzy/setup.bash
+   source install/setup.bash
+   ros2 run fr3_pick_and_place myofranka_receptor_fr3.py --ros-args \
+     -p permitir_movimiento:=true \
+     -p mapa_verificado:=true \
+     -p habilitar_pinza:=true
+   ```
+
+4. En MATLAB, ejecuta `MyoFranka_2_Prueba_ROS_SIM`. La interfaz genera
+   estados sin Noraxon y publica en el dominio 10.
+
+5. Mantén reposo al menos `0.35 s` y arma:
+
+   ```bash
+   ros2 service call /myofranka/armar std_srvs/srv/Trigger "{}"
+   ```
+
+6. Selecciona el sentido: bíceps para IDA o tríceps para VUELTA. Vuelve a
+   reposo y mantén la cocontracción para solicitar el ciclo.
+
+La puerta queda desarmada al aceptar el ciclo. Debes llamar de nuevo a
+`/myofranka/armar` antes del siguiente. Para probar VUELTA, deja primero el
+cubo en el punto de colocación ejecutando un ciclo IDA.
+
+### Ruta 2: adquisición real del MR3
+
+Después de probar los estados con botones:
+
+1. Ejecuta `Calibrar_MyoFranka_MR3` si la calibración incluida no es válida.
+2. Verifica IP, puerto, canales, RAW/ENV, frecuencia y
+   `calibracion_MyoFranka.mat`.
+3. Ejecuta `MyoFranka_1_Estados` sin publicar ROS 2 para comprobar gestos.
+4. Ejecuta `MyoFranka_3_Completo`. Este script fija el dominio 10 y publica
+   `/emg/state` y `/myofranka/orden`.
+5. Inicia primero la simulación, repite los ciclos y valida el reconocimiento.
+6. Solo después de completar la validación puede el responsable habilitar el
+   lanzamiento real.
+
+El flujo EMG completo exige esta secuencia:
+
+```text
+reposo 0.35 s
+    -> armado manual
+    -> bíceps o tríceps: selección de sentido
+    -> reposo 0.35 s
+    -> cocontracción sostenida
+    -> puerta configura el sentido
+    -> puerta solicita /pick_and_place/start_cycle
+    -> MoveIt ejecuta la secuencia
+    -> puerta queda desarmada
+```
+
+### Secuencia del movimiento
+
+La ruta IDA comienza con el cubo en el origen de recogida:
+
+```text
+IDA:
+home -> approach_pick -> abrir -> pick -> cerrar
+     -> approach_pick -> approach_place -> place -> abrir
+     -> approach_place -> home -> cerrar
+```
+
+La ruta VUELTA invierte recogida y colocación:
+
+```text
+VUELTA:
+home -> approach_place -> abrir -> place -> cerrar
+     -> approach_place -> approach_pick -> pick -> abrir
+     -> approach_pick -> home -> cerrar
+```
+
+MoveIt planifica objetivos articulares por separado; no garantiza trayectorias
+cartesianas rectas. La pérdida de EMG bloquea nuevas solicitudes, pero no
+detiene un ciclo ya iniciado.
+
+### Uso con el FR3 real
+
+No habilites el hardware hasta completar revisión física, escena de colisiones,
+posturas, pinza, objeto, zona de trabajo y autorización del responsable.
+
+El lanzamiento real mantiene todas las barreras deshabilitadas por defecto:
+
+```bash
+export ROS_DOMAIN_ID=10
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 launch fr3_pick_and_place myofranka_control.launch.py \
+  robot_ip:=IP_REAL_DEL_ROBOT
+```
+
+Solo tras validación se habilitan explícitamente:
+
+```bash
+ros2 launch fr3_pick_and_place myofranka_control.launch.py \
+  robot_ip:=IP_REAL_DEL_ROBOT \
+  cycle_enabled:=true \
+  permitir_movimiento:=true \
+  mapa_verificado:=true \
+  habilitar_pinza:=true
+```
+
+Sigue la [guía paso a paso de puesta en marcha](fr3_pick_and_place/GUIA_PUESTA_EN_MARCHA_ROBOT.md).
+Ante movimiento inesperado, usa el paro de emergencia físico. La cancelación
+desde ROS no sustituye las protecciones del puesto.
 
 ## Requisitos
 
